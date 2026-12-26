@@ -1,7 +1,8 @@
 # app/main.py
 import redis.asyncio as redis
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 
 # Try to import FastAPILimiter (may fail on some versions)
@@ -16,6 +17,7 @@ except ImportError:
 load_dotenv()
 
 from app.core.config import settings
+from app.core.llm import AIError
 from app.core.db import connect_to_mongo, close_mongo_connection, get_database_client
 from app.api.routers import api_router
 from app.discovery.clawd_agent import initialize_agent, shutdown_agent
@@ -35,6 +37,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(AIError)
+async def ai_error_handler(request: Request, error: AIError):
+    return JSONResponse(status_code=error.status_code, content={"detail": str(error)})
 
 @app.on_event("startup")
 async def startup_event():

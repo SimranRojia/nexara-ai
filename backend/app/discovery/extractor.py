@@ -2,15 +2,12 @@
 import json
 import re
 from typing import Dict, Any, Optional
-from anthropic import AsyncAnthropic
-from app.core.ai import get_response_text
-from app.core.config import settings
 
-client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+from app.core import llm
 
 async def extract_job_details(job_description: str, job_title: str) -> Dict[str, Any]:
     """
-    Extracts structured data from job description using Claude Haiku.
+    Extracts structured data from job description using AI.
     Returns:
         {
             "salary_min": int | None,
@@ -49,13 +46,7 @@ Rules:
 JSON:"""
 
     try:
-        response = await client.messages.create(
-            model=settings.CLAUDE_MODEL,
-            max_tokens=4096,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        
-        content = get_response_text(response)
+        content = await llm.generate([{"role": "user", "content": prompt}], max_tokens=4096)
         json_str = content.strip()
         # Find JSON block if wrapped
         match = re.search(r'\{.*\}', json_str, re.DOTALL)

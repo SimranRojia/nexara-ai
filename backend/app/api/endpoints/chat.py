@@ -1,25 +1,19 @@
 """
 Chat API endpoint - Clawd AI Assistant
-Uses Claude plus retrieval (RAG) over the user's resume and saved jobs
+Uses the configured AI provider plus retrieval (RAG) over the user's resume and saved jobs
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from typing import Literal, Optional, List
-import anthropic
-import os
 
-from app.core.ai import get_response_text
+from app.core import llm
 from app.core.auth import get_current_user
-from app.core.config import settings
 from app.core.db import get_database
 from app.models.user import User
 from app.services.rag_service import RagService, RetrievedChunk, format_context
 
 router = APIRouter(tags=["chat"])
-
-# Initialize Claude client
-CLAUDE_API_KEY = os.getenv("ANTHROPIC_API_KEY") or os.getenv("CLAUDE_API_KEY")
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
@@ -101,12 +95,6 @@ async def chat_with_clawd(
 ):
     """Chat with Clawd, grounded in the user's resume and saved jobs"""
     
-    if not CLAUDE_API_KEY:
-        raise HTTPException(
-            status_code=500, 
-            detail="Claude API key not configured. Add ANTHROPIC_API_KEY to .env"
-        )
-    
     chunks = await retrieve_context(db, str(current_user.id), request)
     
     messages = [
@@ -119,21 +107,12 @@ async def chat_with_clawd(
     messages.append({"role": "user", "content": request.message})
     
     try:
-        async with anthropic.AsyncAnthropic(api_key=CLAUDE_API_KEY) as client:
-            response = await client.messages.create(
-                model=settings.CLAUDE_MODEL,
-                max_tokens=8192,
-                system=get_system_prompt(request.job_context) + format_context(chunks),
-                messages=messages
-            )
-    except anthropic.APIError as e:
-        raise HTTPException(status_code=500, detail=f"Claude API error: {str(e)}")
-    
-    if response.stop_reason == "refusal":
-        response_text = "Sorry, I can't help with that one. Try rephrasing your question."
-        chunks = []
-    else:
-        response_text = get_response_text(response)
+        response_text = await llm.generate(
+            messages, system=get_system_prompt(request.job_context) + format_context(chunks)
+        )
+    except llm.AIRefusedError as e:
+        response_text, chunks = str(e), []
+    # Other AI errors are turned into responses by the handler in main.py
     
     return ChatResponse(
         response=response_text,
@@ -146,8 +125,8 @@ async def chat_with_clawd(
 async def generate_resume_for_job(job_id: str, user_resume: str):
     """Generate a tailored resume for a specific job"""
     
-    if not CLAUDE_API_KEY:
-        raise HTTPException(status_code=500, detail="Claude API key not configured")
+    if not llm.is_configured():
+        raise HTTPException(status_code=500, detail="AI key not configured")
     
     # This would fetch job from DB and generate tailored resume
     # For now, return placeholder
@@ -158,7 +137,7 @@ async def generate_resume_for_job(job_id: str, user_resume: str):
 async def generate_cover_letter(job_id: str):
     """Generate a cover letter for a specific job"""
     
-    if not CLAUDE_API_KEY:
-        raise HTTPException(status_code=500, detail="Claude API key not configured")
+    if not llm.is_configured():
+        raise HTTPException(status_code=500, detail="AI key not configured")
     
     return {"message": "Cover letter generation endpoint - to be implemented"}

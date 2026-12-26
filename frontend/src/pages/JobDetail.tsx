@@ -167,7 +167,7 @@ export default function JobDetail() {
       if (response.ok) {
         setMessages(prev => [...prev, { role: 'assistant', content: data.response, sources: data.sources }]);
       } else {
-        setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' }]);
+        setMessages(prev => [...prev, { role: 'assistant', content: typeof data.detail === 'string' ? data.detail : 'Sorry, I encountered an error. Please try again.' }]);
       }
     } catch (error) {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Connection error. Please try again.' }]);

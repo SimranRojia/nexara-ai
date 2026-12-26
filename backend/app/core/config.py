@@ -1,4 +1,6 @@
 # app/core/config.py
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -18,9 +20,16 @@ class Settings(BaseSettings):
     # Redis for Rate Limiting
     REDIS_URL: str
 
-    # Anthropic Claude API Key
-    ANTHROPIC_API_KEY: str
+    # AI provider for chat, resume parsing, etc. Only the chosen one needs a key.
+    AI_PROVIDER: Literal["gemini", "anthropic"] = "gemini"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    ANTHROPIC_API_KEY: str = ""
     CLAUDE_MODEL: str = "claude-haiku-5-5"
+
+    # Let automatic job discovery call the AI (one call per job found, plus two for each
+    # of the top 5). Off by default: a single run can use up a free daily quota.
+    BACKGROUND_AI: bool = False
 
     # RAG: local embedding model (any model supported by fastembed).
     # After changing it, drop the `rag_chunks` collection so everything is re-embedded.

@@ -120,27 +120,14 @@ async def test_job_being_viewed_is_not_repeated(db, embedder):
 
 @pytest.fixture
 def client(db, monkeypatch):
-    """The chat endpoint with Claude replaced by a recorder (client.calls)."""
+    """The chat endpoint with the AI replaced by a recorder (client.calls)."""
     calls = []
 
-    class FakeAnthropic:
-        def __init__(self, **kwargs):
-            self.messages = self
+    async def fake_generate(messages, system=None, max_tokens=None):
+        calls.append({"messages": messages, "system": system})
+        return "answer"
 
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            pass
-
-        async def create(self, **kwargs):
-            calls.append(kwargs)
-            return SimpleNamespace(stop_reason="end_turn", content=[
-                SimpleNamespace(type="thinking", thinking=""),
-                SimpleNamespace(type="text", text="answer"),
-            ])
-
-    monkeypatch.setattr(chat.anthropic, "AsyncAnthropic", FakeAnthropic)
+    monkeypatch.setattr(chat.llm, "generate", fake_generate)
     app = FastAPI()
     app.include_router(chat.router, prefix="/chat")
     app.dependency_overrides[get_database] = lambda: db

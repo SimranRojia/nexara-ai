@@ -3,7 +3,7 @@ import os
 # Settings are read at import time, so provide test values before importing the app
 os.environ.update(
     SECRET_KEY="test", MONGO_CONNECTION_STRING="mongodb://test", MONGO_DATABASE_NAME="test",
-    REDIS_URL="", ANTHROPIC_API_KEY="test-key",
+    REDIS_URL="", AI_PROVIDER="gemini", GEMINI_API_KEY="test-key",
 )
 
 # mongomock does not know the `sort` argument that newer pymongo passes to bulk updates

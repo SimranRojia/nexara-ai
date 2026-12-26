@@ -1,36 +1,25 @@
 # app/services/ats_service.py
 """
 ATS Resume Analysis and Optimization Service
-Uses Claude API for keyword extraction and replacement suggestions
+Uses AI for keyword extraction and replacement suggestions
 Jobright.ai style - ONLY suggests keyword swaps, NO full rewrite
 """
-import os
 import json
 import re
 from typing import Dict, Any, List, Optional
-from anthropic import Anthropic
 
-from app.core.ai import get_response_text
-from app.core.config import settings
+from app.core import llm
 
 
 class ATSService:
-    """ATS Resume Analysis using Claude API - Keyword-focused approach"""
-    
-    def __init__(self):
-        api_key = os.getenv("ANTHROPIC_API_KEY") or os.getenv("CLAUDE_API_KEY")
-        if not api_key:
-            print("Warning: No Anthropic API key found. ATS features will use fallback.")
-            self.client = None
-        else:
-            self.client = Anthropic(api_key=api_key)
+    """ATS Resume Analysis using AI - Keyword-focused approach"""
     
     async def extract_job_keywords(self, job_description: str, job_title: str) -> Dict[str, Any]:
         """
         Extract top 5-10 ATS keywords from job description.
         Returns JSON with keywords and skills.
         """
-        if not self.client:
+        if not llm.is_configured():
             return self._fallback_keywords(job_description)
         
         prompt = f"""You are a strict JSON-output assistant. Analyze this job posting and extract the most important ATS keywords.
@@ -55,13 +44,7 @@ Rules:
 - Action verbs should be strong professional verbs from the job description"""
 
         try:
-            response = self.client.messages.create(
-                model=settings.CLAUDE_MODEL,
-                max_tokens=8192,
-                messages=[{"role": "user", "content": prompt}]
-            )
-            
-            response_text = get_response_text(response)
+            response_text = await llm.generate([{"role": "user", "content": prompt}])
             response_text = self._clean_json(response_text)
             return json.loads(response_text)
             
@@ -80,7 +63,7 @@ Rules:
         Suggest ONLY keyword replacements - no full rewrite.
         Returns max 10 surgical replacements.
         """
-        if not self.client:
+        if not llm.is_configured():
             return {"replacements": [], "keywords_used": keywords[:5]}
         
         # Extract relevant sections (skills + experience bullets)
@@ -135,13 +118,7 @@ Return EXACT JSON only:
 If you cannot find any valid skill swaps in the Technical Skills section, return: {{"replacements": []}}"""
 
         try:
-            response = self.client.messages.create(
-                model=settings.CLAUDE_MODEL,
-                max_tokens=8192,
-                messages=[{"role": "user", "content": prompt}]
-            )
-            
-            response_text = get_response_text(response)
+            response_text = await llm.generate([{"role": "user", "content": prompt}])
             response_text = self._clean_json(response_text)
             result = json.loads(response_text)
             
@@ -167,7 +144,7 @@ If you cannot find any valid skill swaps in the Technical Skills section, return
         """
         Calculate detailed ATS score for resume against job description
         """
-        if not self.client:
+        if not llm.is_configured():
             return self._fallback_score(resume_text, job_description)
         
         prompt = f"""Analyze this resume against the job description and provide an ATS compatibility score.
@@ -205,13 +182,7 @@ Return EXACT JSON only:
 }}"""
 
         try:
-            response = self.client.messages.create(
-                model=settings.CLAUDE_MODEL,
-                max_tokens=8192,
-                messages=[{"role": "user", "content": prompt}]
-            )
-            
-            response_text = get_response_text(response)
+            response_text = await llm.generate([{"role": "user", "content": prompt}])
             response_text = self._clean_json(response_text)
             return json.loads(response_text)
             

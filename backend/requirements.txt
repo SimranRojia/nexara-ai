@@ -16,7 +16,8 @@ python-dotenv
 
 # --- AI & PDF ---
 
-# Anthropic Claude API Client
+# AI providers (choose one with AI_PROVIDER)
+google-genai>=3.12
 anthropic>=2.25
 
 # RAG: local text embeddings (ONNX, no API key needed)

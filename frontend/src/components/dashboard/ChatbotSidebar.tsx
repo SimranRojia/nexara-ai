@@ -83,7 +83,7 @@ export function ChatbotSidebar({ isOpen, onToggle, currentJob }: ChatbotSidebarP
       } else {
         setMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: 'Sorry, I encountered an error. Please try again.' 
+          content: typeof data.detail === 'string' ? data.detail : 'Sorry, I encountered an error. Please try again.' 
         }]);
       }
     } catch (error) {

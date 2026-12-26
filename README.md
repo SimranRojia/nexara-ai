@@ -27,6 +27,7 @@ An AI-powered full-stack platform that helps users discover jobs, manage applica
 * Python
 * FastAPI
 * MongoDB
+* Google Gemini or Anthropic Claude (set `AI_PROVIDER` in `backend/.env`)
 * Uvicorn
 * Pydantic
 * fastembed (local embeddings for RAG)
@@ -118,7 +119,7 @@ Copy `backend/.env.example` to `backend/.env` and fill in the values. Do not com
    message also picks up anything new; unchanged content is never re-embedded.
 2. **Retrieve** – the question is embedded with the same model and compared, by cosine
    similarity, against that user's chunks only.
-3. **Generate** – the best resume chunks and jobs are added to Claude's prompt, and the chat
+3. **Generate** – the best resume chunks and jobs are added to the AI's prompt, and the chat
    shows what the answer was based on.
 
 The code is in `backend/app/services/rag_service.py`. The embedding model (~90 MB) is downloaded

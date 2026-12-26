@@ -28,6 +28,7 @@ from app.discovery.scorer import calculate_ats_score
 from app.models.profile import Profile
 from app.models.job import Job, JobStatus, OptimizedResume
 from app.core.ai import ai_service
+from app.core.config import settings
 from app.services.rag_service import index_user_in_background
 from bson import ObjectId
 
@@ -275,20 +276,19 @@ class ClawdJobDiscoveryAgent:
                 continue
 
             # Extract enhanced details (salary, mode, etc.) using AI
-            # Only for decent matches (>40%) to save costs/time, or all? User wants "world class".
-            # Let's do all > 20% but maybe async to not block loop too much.
-            try:
-                details = await extract_job_details(
-                    job_data.get('job_description', ''), 
-                    job_data.get('job_title', '')
-                )
-                if details:
-                    # Only update fields that are not None (preserve existing data)
-                    filtered_details = {k: v for k, v in details.items() if v is not None}
-                    job_data.update(filtered_details)
-                    print(f"      ✨ Extracted details for {job_data.get('job_title')[:20]}...")
-            except Exception as e:
-                print(f"      ⚠️ Extraction failed: {e}")
+            if settings.BACKGROUND_AI:
+                try:
+                    details = await extract_job_details(
+                        job_data.get('job_description', ''), 
+                        job_data.get('job_title', '')
+                    )
+                    if details:
+                        # Only update fields that are not None (preserve existing data)
+                        filtered_details = {k: v for k, v in details.items() if v is not None}
+                        job_data.update(filtered_details)
+                        print(f"      ✨ Extracted details for {job_data.get('job_title')[:20]}...")
+                except Exception as e:
+                    print(f"      ⚠️ Extraction failed: {e}")
                 
             job_data['user_id'] = user_id
             job_data['dedupe_hash'] = generate_dedupe_hash(
@@ -312,12 +312,14 @@ class ClawdJobDiscoveryAgent:
         if jobs_to_insert:
             await self.jobs_collection.insert_many(jobs_to_insert)
             print(f"   ✅ Inserted {len(jobs_to_insert)} relevant jobs (20%+ match) for user {user_id}")
-            print(f"   🎯 Auto-preparing top {min(5, len(high_match_job_ids))} jobs...")
+
+            if settings.BACKGROUND_AI:
+                print(f"   🎯 Auto-preparing top {min(5, len(high_match_job_ids))} jobs...")
             
-            # Sort by match score and auto-prepare top 5
-            # Jobs are already high-match, just prepare them
-            for job_id in high_match_job_ids[:5]:
-                asyncio.create_task(self._auto_prepare_job_for_application(job_id, user_id))
+                # Sort by match score and auto-prepare top 5
+                # Jobs are already high-match, just prepare them
+                for job_id in high_match_job_ids[:5]:
+                    asyncio.create_task(self._auto_prepare_job_for_application(job_id, user_id))
 
             await index_user_in_background(self.db, user_id)
         else:
