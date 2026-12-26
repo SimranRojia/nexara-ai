@@ -132,9 +132,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-## Credits
 
-Based on [hackerriddhi/Nexara](https://github.com/hackerriddhi/Nexara).
 
 ## Available Features
 
